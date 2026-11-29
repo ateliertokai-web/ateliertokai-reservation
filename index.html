@@ -471,7 +471,7 @@ function doneView(r,d,gn){
     catch(e){b.disabled=false;alert(T('通信に失敗しました。もう一度お試しください。'))}};
   wireKeep({id:r.id,mail:C.normMail(d.mail),eventName:ev.name,date:s.date,start:s.start,end:s.end});
   // 予約の完了画面のQRを、そのまま受付で見せたとき：読み取られたら、すぐ「受付が完了しました・お席番号」に変える
-  if(!PV&&r.id&&q('qrbox')&&q('qrbox').innerHTML&&C.res.doc(r.id).onSnapshot){stopLive();LIVE={u:C.res.doc(r.id).onSnapshot(function(sn){var b=q('qrbox');if(!b){stopLive();return}if(!sn.exists)return;var x=sn.data();if(!x.checkin)return;b.innerHTML=ckDoneHTML(x);if(x.seat)seatMapBtn(x.eventId);buzz();if(b.scrollIntoView)b.scrollIntoView({block:'center',behavior:'smooth'});stopLive()},function(){})}}
+  if((!PV||realTest(ev))&&r.id&&q('qrbox')&&q('qrbox').innerHTML&&C.res.doc(r.id).onSnapshot){stopLive();LIVE={u:C.res.doc(r.id).onSnapshot(function(sn){var b=q('qrbox');if(!b){stopLive();return}if(!sn.exists)return;var x=sn.data();if(!x.checkin)return;b.innerHTML=ckDoneHTML(x);if(x.seat)seatMapBtn(x.eventId);buzz();if(b.scrollIntoView)b.scrollIntoView({block:'center',behavior:'smooth'});stopLive()},function(){})}}
 }
 
 
@@ -576,7 +576,7 @@ function detailView(){
   app.innerHTML=h;
   if(r.seat)seatMapBtn(r.eventId);
   // 来場受付（席番号）などが、店舗側で記録されたら、この画面を、すぐ最新にする（開いている間だけ）
-  if(!PV&&r.id&&C.res.doc(r.id).onSnapshot){var sig=function(x){return JSON.stringify([!!x.checkin,x.seat||'',x.status,x.n,x.slotId])},s0=sig(r);
+  if((!PV||realTest(S.ev))&&r.id&&C.res.doc(r.id).onSnapshot){var sig=function(x){return JSON.stringify([!!x.checkin,x.seat||'',x.status,x.n,x.slotId])},s0=sig(r);
     LIVE={u:C.res.doc(r.id).onSnapshot(function(sn){if(!q('dvm')){stopLive();return}if(!sn.exists||!S.rec||S.rec.id!==r.id)return;var d=sn.data();if(sig(d)===s0)return;S.rec=Object.assign({},S.rec,{checkin:d.checkin||null,seat:d.seat||'',status:d.status,n:d.n,slotId:d.slotId,date:d.date,start:d.start,end:d.end});var y=window.scrollY,newly=!r.checkin&&!!d.checkin;detailView();window.scrollTo(0,y);if(newly){buzz();var c=q('ckdone');if(c&&c.scrollIntoView)c.scrollIntoView({block:'center',behavior:'smooth'})}},function(){})}}
   q('bk').onclick=home;
   if(can)wireKeep(r);
