@@ -554,6 +554,8 @@ function detailView(){
   if(r.status==='lost')h+=('<div class="box">'+T('今回は抽選の結果、ご案内できませんでした。')+'</div>');
   var golfG=can&&S.ev&&S.ev.golf&&r.n>=2;
   if(golfG)h+=('<h2 style="font-size:16px;margin-top:22px">'+T('お連れ様の入力')+'<small>'+T('お連れ様ご本人に、お名前とメールアドレスを入力してもらえます')+'</small></h2><div id="gst"><div class="loading sm" role="status"><span class="spin"></span>'+T('読み込み中…')+'</div></div>');
+  // 来場受付で、席番号が付いたら、お客様の画面にも出す（席図があれば、見られる）
+  if(can&&r.seat)h+='<div class="box" style="margin-top:14px;text-align:center;border-color:#b8955a"><div class="note" style="margin:0">'+T('お席')+'</div><div style="font-size:30px;font-weight:700;letter-spacing:.05em">'+esc(r.seat)+' <span style="font-size:16px">'+T('番')+'</span></div><div id="seatMap"></div></div>';
   if(can&&r.status==='confirmed'||can&&r.status==='won')h+=qrHTML(S.ev,r.id);
   if(can)h+=keepHTML(r);
   // 変更を保存した直後は、押し間違いを防ぐためキャンセルボタンを出さない（トップから開き直すと表示される）
@@ -561,6 +563,7 @@ function detailView(){
   if(can)h+=('<button class="p" id="ed" style="margin-top:14px">'+T('内容を変更する')+'</button>')+(just?('<p class="note" style="text-align:center;margin-top:16px">'+T('ご予約をキャンセルする場合は、トップ画面からご予約を開き直してください。')+'</p>'):('<div style="text-align:center;margin-top:16px"><button class="s d" id="cx">'+T('この予約をキャンセルする')+'</button></div>'));
   h+='<p class="note" style="text-align:center;margin-top:14px"><a href="privacy.html#delete" target="_blank" rel="noopener">'+T('お客様情報の削除を依頼する')+'</a></p>';
   app.innerHTML=h;
+  if(r.seat&&q('seatMap'))C.eimgs.doc(r.eventId+'-seat').get().then(function(x){var im=x.exists?x.data().img:'',b=q('seatMap');if(!im||!b)return;b.innerHTML='<button type="button" class="s" id="seatMapB" style="margin-top:8px">'+T('席図を見る')+'</button>';q('seatMapB').onclick=function(){b.innerHTML='<img alt="'+T('席図')+'" src="'+im.replace(/"/g,'')+'" style="max-width:100%;margin-top:8px;border-radius:8px;border:1px solid #ddd">'}}).catch(function(){});
   q('bk').onclick=home;
   if(can)wireKeep(r);
   if(golfG)loadGuests();
