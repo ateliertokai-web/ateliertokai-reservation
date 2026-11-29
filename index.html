@@ -332,9 +332,9 @@ function formView(){
   fillAd(A0);
   if(ev.golf)ad.parentNode.style.display='none'; // ゴルフ: お子様の選択なし（全員大人）
   function bsum(){return ['bk_','bs_','bm_'].reduce(function(n,i){return n+(q(i)?+q(i).value:0)},0)}
-  function syncG(){   // お連れ様ご本人に入力してもらう欄は、名前の入力を止める
+  function syncG(){   // お連れ様ご本人に入力してもらう欄も、仮のお名前を入れておける（漢字がわからないときなど。お連れ様が入力すると、置き換わる）
     var rows=q('pn').querySelectorAll('.pnr'),all=true,any=false;
-    [].forEach.call(rows,function(row,i){var c=row.querySelector('.pgs'),n=row.querySelector('.pnm');if(!c)return;any=true;if(!c.checked)all=false;n.disabled=c.checked;if(c.checked){n.value='';n.placeholder=T('お連れ様が入力します')}else n.placeholder='';
+    [].forEach.call(rows,function(row,i){var c=row.querySelector('.pgs'),n=row.querySelector('.pnm');if(!c)return;any=true;if(!c.checked)all=false;n.disabled=false;n.placeholder=c.checked?T('お連れ様が入力します（仮のお名前を入れてもOK）'):'';
       c.onchange=function(){syncG()}});
     var pa=q('pall');if(pa){pa.checked=any&&all;pa.onchange=function(){[].forEach.call(q('pn').querySelectorAll('.pgs'),function(c){c.checked=pa.checked});syncG()}}
   }
@@ -620,7 +620,9 @@ async function loadGuests(){
   if(grpId)h+='<div class="card" style="margin:8px 0;padding:10px 12px"><b>'+T('全員共通のURL')+'</b><div class="tools" style="margin:8px 0 0"><button type="button" class="s" id="gv">'+T('共通URL・QRを表示')+'</button></div><div data-gp="grp"></div></div>';
   h+=rows.map(function(x){
     var g=x.g,st,btn='';
-    if(!g){st=('<span class="note">'+T('未入力')+'</span>');btn='<button type="button" class="s" data-ga="send" data-no="'+x.no+('">'+T('URLを送る')+'</button>')}
+    var pn=(r.participants||[])[x.no-1]||'';
+    if(!g&&pn){st='<b>'+esc(pn)+('</b> '+T('様')+' <span class="tag">'+T('代表者が入力')+'</span>');btn='<button type="button" class="s" data-ga="send" data-no="'+x.no+('" style="font-size:13px">'+T('ご本人に入力をお願いする（任意）')+'</button>')}
+    else if(!g){st=('<span class="note">'+T('未入力')+'</span>');btn='<button type="button" class="s" data-ga="send" data-no="'+x.no+('">'+T('URLを送る')+'</button>')}
     else{
       if(g.cx)st=('<span class="note">'+T('取り消し（'))+(g.cxName?esc(g.cxName)+(' '+T('様・')):'')+(T('ご本人が取り消しました）')+'</span>');
       else if(g.name)st='<b>'+esc(g.name)+('</b> '+T('様')+' <span class="tag k">'+T('入力済み')+'</span>');
