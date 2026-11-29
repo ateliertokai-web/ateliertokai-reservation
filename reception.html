@@ -82,6 +82,7 @@ async function handle(text){
     if(r.eventId!==EID||!(r.status==='confirmed'||r.status==='won')){ngView();return}
     if(r.checkin){dupView(r);return}
     var u=firebase.auth().currentUser;
+    try{var es=await C.events.doc(EID).get();if(es.exists)EV=Object.assign({id:EID},es.data())}catch(e){}   // 受付の設定（席番号など）を変えたときも、開き直さずに反映する
     var o=await CHK.doCheckin(C,r,EV,(u&&u.email)||'',{});if(o==='dup'){dupView(r);return}
     try{await db.collection('auditLog').add({by:(u&&u.email)||'',action:'来場受付（受付画面）',detail:(r.name||'')+' 様（'+id+'）'+(o.seat?'／席 '+o.seat:''),at:firebase.firestore.FieldValue.serverTimestamp()})}catch(e){}
     r.seat=o.seat||'';okView(r);
