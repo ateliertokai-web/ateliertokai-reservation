@@ -198,6 +198,7 @@ function makeCore(firebase, db, opts) {
         var moving = newSlotId && newSlotId !== r.slotId, newRef = null, newS = null;
         if (moving) { newRef = slots.doc(newSlotId); newS = await tx.get(newRef); }
         var eS = await tx.get(events.doc(r.eventId)), ev = eS.exists ? eS.data() : {};
+        if (moving && newS && newS.exists && !ev.test && slotStarted(newS.data())) return fail(_T('この枠は、受付を終了しました'));   // 開始時刻を過ぎた枠には、移れない
         // 参加者名が変わったら、同姓同名の目印も入れ替える
         var oldN = nameList(ev, r.participants), newN = (patch && patch.participants !== undefined) ? nameList(ev, patch.participants) : oldN;
         var addRefs = await nameRefs(r.eventId, newN.filter(function (n) { return oldN.indexOf(n) < 0; })), addSnaps = await readNames(tx, addRefs);
