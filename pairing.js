@@ -8,7 +8,7 @@
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
   var PAL = [['#e3f2fd', '#1e88e5'], ['#fce4ec', '#d81b60'], ['#e8f5e9', '#43a047'], ['#fff3e0', '#fb8c00'], ['#ede7f6', '#5e35b1'], ['#e0f7fa', '#00acc1'],
     ['#f9fbe7', '#9e9d24'], ['#fbe9e7', '#e64a19'], ['#eceff1', '#546e7a'], ['#f3e5f5', '#8e24aa'], ['#e0f2f1', '#00897b'], ['#fffde7', '#f9a825']];
-  var NONE = ['#f7f6f2', '#9b958a'], CAP = 4, EXCEL = 'https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js', FONT = 'レクサスロダン Pro L';
+  var NONE = ['#f7f6f2', '#9b958a'], CAP = 4, FONT = 'レクサスロダン Pro L';
   var WD = '日月火水木金土';
   function staffOf(r, ed) { var st = Object.assign({}, r.staff || {}, (ed && ed.s) || {}); return (r.stores || Object.keys(st)).filter(function (k) { return st[k]; }).map(function (k) { return { store: k.replace('鹿児島', ''), name: st[k], key: k + ':' + st[k] }; }); }
   function fw(n) { return String(n || '').trim().replace(/\s+/g, '　'); }   // 氏名の間は全角スペース（表の見た目をそろえる）
@@ -54,10 +54,8 @@
       '.pair .tip{font-size:12px;color:#6b665d;padding:6px 12px 0}.pair .ghost{position:fixed;z-index:9999;pointer-events:none;opacity:.9;background:#fff;border:2px solid #111;border-radius:8px;padding:4px 8px;font-size:13px;box-shadow:0 6px 18px rgba(0,0,0,.25)}';
     document.head.appendChild(s);
   }
-  function loadExcel() {
-    if (root.ExcelJS) return Promise.resolve(root.ExcelJS);
-    return new Promise(function (ok, ng) { var s = document.createElement('script'); s.src = EXCEL; s.onload = function () { ok(root.ExcelJS); }; s.onerror = function () { ng(new Error('Excelの部品を読み込めませんでした（電波をご確認ください）')); }; document.head.appendChild(s); });
-  }
+  function loadExcel() { return root.U.loadExcel(); }   // Excel の部品の読み込みは、util.js で共通
+
 
   async function open(C, ev, rs, gs, say, events) {
     css();
@@ -320,8 +318,7 @@
             if (p.own) { row.getCell(8).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFFF1C9' } }; row.getCell(7).font = { bold: true }; }
           });
         }); }
-        var buf = await wb.xlsx.writeBuffer(), blob = new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), a = document.createElement('a');
-        a.href = URL.createObjectURL(blob); a.download = '組み合わせ表_' + (staff ? 'スタッフ用_' : '') + String(ev.name || '').replace(/[\\/:*?"<>|]/g, '') + '.xlsx'; document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+        U.saveXlsx(await wb.xlsx.writeBuffer(), '組み合わせ表_' + (staff ? 'スタッフ用_' : '') + U.safeName(ev.name) + '.xlsx');
         say(staff ? 'スタッフ用のExcelを出力しました' : 'お客様・ゴルフ場用のExcelを出力しました');
       } catch (e) { say('Excelを出力できませんでした: ' + e.message); }
     }

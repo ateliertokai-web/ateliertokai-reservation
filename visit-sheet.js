@@ -59,12 +59,10 @@
     if (groups) ws.addConditionalFormatting({ ref: 'B5:D' + (n - 1), rules: [{ type: 'expression', formulae: ['LEN(TRIM($F5))>0'], style: { fill: { type: 'pattern', pattern: 'solid', bgColor: { argb: 'FFFFC0CB' } } } }] });   // 来店に✔（何か入力）があると、代表者〜車両が、ピンクになる
     ws.headerFooter = { oddFooter: '&C&P / &N' };
     var buf = await wb.xlsx.writeBuffer();
-    return { buf: buf, name: '来店表_' + String(ev.name || '').replace(/[\\/:*?"<>|]/g, '') + '_' + new Date().toISOString().slice(0, 10) + '.xlsx', groups: groups };
+    return { buf: buf, name: '来店表_' + U.safeName(ev.name) + '_' + new Date().toISOString().slice(0, 10) + '.xlsx', groups: groups };
   }
   async function download(list, ev, loadExcel, comp) {
-    var o = await make(list, ev, loadExcel, comp), a = document.createElement('a');
-    a.href = URL.createObjectURL(new Blob([o.buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })); a.download = o.name; document.body.appendChild(a); a.click();
-    setTimeout(function () { a.remove(); URL.revokeObjectURL(a.href); }, 1500); return o;
+    var o = await make(list, ev, loadExcel, comp); U.saveXlsx(o.buf, o.name); return o;
   }
   root.VSHEET = { make: make, download: download, group: group };
 })(window);

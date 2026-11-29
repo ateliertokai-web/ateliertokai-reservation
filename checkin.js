@@ -16,8 +16,7 @@
   // 人数：大人＝中学生以上、こども＝中学生未満（未就学児・小学生）。予約の人数と、受付で直した来店人数（arrive）
   function adv(r) { var c = (+r.k || 0) + (+r.s || 0), n = +r.n || ((+r.a || 0) + (+r.m || 0) + c); return { a: Math.max(0, n - c), c: c }; }
   function arr(r) { var b = adv(r), o = r.arrive; if (o && typeof o.a === 'number' && typeof o.c === 'number') return { a: o.a, c: o.c, mod: o.a !== b.a || o.c !== b.c }; return { a: b.a, c: b.c, mod: false }; }
-  var EXCEL = 'https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js';
-  function loadExcel() { if (root.ExcelJS) return Promise.resolve(root.ExcelJS); return new Promise(function (y, n) { var t = document.createElement('script'); t.src = EXCEL; t.onload = function () { y(root.ExcelJS); }; t.onerror = function () { n(new Error('Excelの部品を読み込めませんでした（電波をご確認ください）')); }; document.head.appendChild(t); }); }
+  function loadExcel() { return root.U.loadExcel(); }   // Excel の部品の読み込みは、util.js で共通
   // 受付の記録をつくる（管理画面の受付・お客様用の受付画面で共通）。席番号が「受付順に自動」のときは、番号を、順番に（重ならないように）付ける
   //   ex：{a, c（来店人数）, ckx（✔した項目の名前の一覧）, seat（席番号）}
   async function doCheckin(C, r, ev, by, ex) {
@@ -237,8 +236,7 @@
         tr.eachCell({ includeEmpty: true }, function (c) { c.font = { bold: true, size: 10 }; c.border = bd; c.alignment = { horizontal: 'center', vertical: 'middle' }; c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF3EAD3' } }; });
         ws.getRow(4).height = 18; ws.printOptions = { horizontalCentered: true };
         ws.headerFooter = { oddFooter: '&C&P / &N' }; ws.pageSetup.printTitlesRow = '3:4';
-        var buf = await wb.xlsx.writeBuffer(), name = '来場者一覧_' + String(ev.name || '').replace(/[\\/:*?"<>|]/g, '') + '_' + new Date().toISOString().slice(0, 10) + '.xlsx';
-        var bl = new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), a = document.createElement('a'); a.href = URL.createObjectURL(bl); a.download = name; document.body.appendChild(a); a.click(); setTimeout(function () { a.remove(); URL.revokeObjectURL(a.href); }, 1500);
+        U.saveXlsx(await wb.xlsx.writeBuffer(), '来場者一覧_' + U.safeName(ev.name) + '_' + new Date().toISOString().slice(0, 10) + '.xlsx');
         say('Excelを作りました');
       } catch (e) { say('Excelを作れませんでした: ' + e.message); }
       btn.disabled = false; btn.textContent = t0;
