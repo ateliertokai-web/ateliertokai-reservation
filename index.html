@@ -160,6 +160,10 @@ function wireKeep(rec){
     var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([ics],{type:'text/calendar;charset=utf-8'}));a.download='reservation.ics';document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(a.href)},10000);
   };
 }
+// 来場受付が済んだら、QRの代わりに出す（受付が完了しました・お席番号）。席図があれば、下に出せる
+function ckDoneHTML(r){return '<div class="box" id="ckdone" style="margin-top:14px;text-align:center;border:2px solid #2e8b57;background:#f1fbf4;padding:18px 12px"><div style="font-size:40px;line-height:1;color:#1f7a4d">✓</div><div style="font-size:22px;font-weight:700;color:#1f7a4d;margin:6px 0">'+T('受付が完了しました')+'</div>'+(r.seat?'<div style="font-size:17px;margin-top:6px">'+T('お席番号は')+' <b style="font-size:36px;letter-spacing:.04em">'+esc(r.seat)+'</b> '+T('番です')+'</div><div id="seatMap"></div>':'')+'<p class="note" style="margin:8px 0 0">'+T('ご来場ありがとうございます。')+'</p></div>'}
+function seatMapBtn(eid){var b=q('seatMap');if(!b)return;C.eimgs.doc(eid+'-seat').get().then(function(x){var im=x.exists?x.data().img:'';if(!im||!q('seatMap'))return;b.innerHTML='<button type="button" class="s" id="seatMapB" style="margin-top:8px">'+T('席図を見る')+'</button>';q('seatMapB').onclick=function(){b.innerHTML='<img alt="'+T('席図')+'" src="'+im.replace(/"/g,'')+'" style="max-width:100%;margin-top:8px;border-radius:8px;border:1px solid #ddd">'}}).catch(function(){})}
+function buzz(){try{navigator.vibrate&&navigator.vibrate([80,60,80])}catch(e){}}
 function stBadge(r){
   var s=r.status;
   if(s==='confirmed')return ('<span class="st ok">'+T('予約確定')+'</span>');
@@ -455,7 +459,7 @@ function doneView(r,d,gn){
   app.innerHTML='<h2>'+msg+'</h2><div class="card"><b>'+esc(ev.name)+'</b><br>'+day(s.date)+' '+rng(s)+'<br>'+esc(d.name)+(' '+T('様')+'　')+(d.a+d.k+d.s+d.m)+(T('名')+'</div>')+placeHTML(ev)+
    ('<p class="note" style="margin:14px 0 0">'+T('予約番号（変更・キャンセル'))+(ev.method==='抽選'?T('・抽選結果の確認'):'')+(T('に必要です）')+'</p><div class="code">')+fmtCode(r.id)+'</div>'+
    ('<div class="box">'+T('この予約番号は、この端末のトップ画面「あなたの予約」にも表示されます。別の端末で確認する場合に備えて、スクリーンショットを保存するか、予約番号をメモしてください。予約確認のメールは送信されません。')+'</div>')+
-   qrHTML(ev,r.id)+keepHTML({mail:d.mail})+(PV&&realTest(ev)?'<button class="p" id="tr" style="margin-top:14px">この予約を開いて、変更・キャンセルを試す</button>':'')+
+   '<div id="qrbox">'+qrHTML(ev,r.id)+'</div>'+keepHTML({mail:d.mail})+(PV&&realTest(ev)?'<button class="p" id="tr" style="margin-top:14px">この予約を開いて、変更・キャンセルを試す</button>':'')+
    (PV&&!realTest(ev)&&ev.golf&&(d.a+d.k+d.s+d.m)>=2?'<button class="p" id="tg" style="margin-top:14px">お連れ様の入力を練習する</button>':'')+(gn&&gn.length?'<div id="dgs"></div>':'')+('<button class="p" id="hm" style="margin-top:14px">'+T('トップへ戻る')+'</button>');
   q('hm').onclick=home;
   if(PV&&realTest(ev)&&window.PUSH)PUSH.ask(app);   // 準備中のイベントのテスト：アプリとして開いていて、まだ通知を決めていないときだけ出す（許可済みなら出さない）
@@ -466,6 +470,8 @@ function doneView(r,d,gn){
     try{var l=await C.lookup(r.id,d.mail);if(!l.ok){alert(l.msg);b.disabled=false;return}S.rec=Object.assign({id:l.id},l.r);S.msg='';await loadForRec();detailView()}
     catch(e){b.disabled=false;alert(T('通信に失敗しました。もう一度お試しください。'))}};
   wireKeep({id:r.id,mail:C.normMail(d.mail),eventName:ev.name,date:s.date,start:s.start,end:s.end});
+  // 予約の完了画面のQRを、そのまま受付で見せたとき：読み取られたら、すぐ「受付が完了しました・お席番号」に変える
+  if(!PV&&r.id&&q('qrbox')&&q('qrbox').innerHTML&&C.res.doc(r.id).onSnapshot){stopLive();LIVE={u:C.res.doc(r.id).onSnapshot(function(sn){var b=q('qrbox');if(!b){stopLive();return}if(!sn.exists)return;var x=sn.data();if(!x.checkin)return;b.innerHTML=ckDoneHTML(x);if(x.seat)seatMapBtn(x.eventId);buzz();if(b.scrollIntoView)b.scrollIntoView({block:'center',behavior:'smooth'});stopLive()},function(){})}}
 }
 
 
@@ -558,19 +564,20 @@ function detailView(){
   if(golfG)h+=('<h2 style="font-size:16px;margin-top:22px">'+T('お連れ様の入力')+'<small>'+T('お連れ様ご本人に、お名前とメールアドレスを入力してもらえます')+'</small></h2><div id="gst"><div class="loading sm" role="status"><span class="spin"></span>'+T('読み込み中…')+'</div></div>');
   // 来場受付で、席番号が付いたら、お客様の画面にも出す（席図があれば、見られる）
   h+='<span id="dvm" hidden></span>';
-  if(can&&r.checkin)h+='<div class="box" style="margin-top:14px;text-align:center;border-color:#2e8b57;background:#f1fbf4"><b style="color:#1f7a4d">✓ '+T('来場受付が済みました')+'</b></div>';
-  if(can&&r.seat)h+='<div class="box" style="margin-top:14px;text-align:center;border-color:#b8955a"><div class="note" style="margin:0">'+T('お席')+'</div><div style="font-size:30px;font-weight:700;letter-spacing:.05em">'+esc(r.seat)+' <span style="font-size:16px">'+T('番')+'</span></div><div id="seatMap"></div></div>';
-  if(can&&r.status==='confirmed'||can&&r.status==='won')h+=qrHTML(S.ev,r.id);
+  // 来場受付が済んだら、QRの代わりに「受付が完了しました・お席番号」を出す
+  if(can&&r.checkin)h+=ckDoneHTML(r);
+  else{if(can&&r.seat)h+='<div class="box" style="margin-top:14px;text-align:center;border-color:#b8955a"><div class="note" style="margin:0">'+T('お席')+'</div><div style="font-size:30px;font-weight:700;letter-spacing:.05em">'+esc(r.seat)+' <span style="font-size:16px">'+T('番')+'</span></div><div id="seatMap"></div></div>';
+    if(can&&r.status==='confirmed'||can&&r.status==='won')h+=qrHTML(S.ev,r.id)}
   if(can)h+=keepHTML(r);
   // 変更を保存した直後は、押し間違いを防ぐためキャンセルボタンを出さない（トップから開き直すと表示される）
   var just=S.justChanged;S.justChanged=false;
   if(can)h+=('<button class="p" id="ed" style="margin-top:14px">'+T('内容を変更する')+'</button>')+(just?('<p class="note" style="text-align:center;margin-top:16px">'+T('ご予約をキャンセルする場合は、トップ画面からご予約を開き直してください。')+'</p>'):('<div style="text-align:center;margin-top:16px"><button class="s d" id="cx">'+T('この予約をキャンセルする')+'</button></div>'));
   h+='<p class="note" style="text-align:center;margin-top:14px"><a href="privacy.html#delete" target="_blank" rel="noopener">'+T('お客様情報の削除を依頼する')+'</a></p>';
   app.innerHTML=h;
-  if(r.seat&&q('seatMap'))C.eimgs.doc(r.eventId+'-seat').get().then(function(x){var im=x.exists?x.data().img:'',b=q('seatMap');if(!im||!b)return;b.innerHTML='<button type="button" class="s" id="seatMapB" style="margin-top:8px">'+T('席図を見る')+'</button>';q('seatMapB').onclick=function(){b.innerHTML='<img alt="'+T('席図')+'" src="'+im.replace(/"/g,'')+'" style="max-width:100%;margin-top:8px;border-radius:8px;border:1px solid #ddd">'}}).catch(function(){});
+  if(r.seat)seatMapBtn(r.eventId);
   // 来場受付（席番号）などが、店舗側で記録されたら、この画面を、すぐ最新にする（開いている間だけ）
   if(!PV&&r.id&&C.res.doc(r.id).onSnapshot){var sig=function(x){return JSON.stringify([!!x.checkin,x.seat||'',x.status,x.n,x.slotId])},s0=sig(r);
-    LIVE={u:C.res.doc(r.id).onSnapshot(function(sn){if(!q('dvm')){stopLive();return}if(!sn.exists||!S.rec||S.rec.id!==r.id)return;var d=sn.data();if(sig(d)===s0)return;S.rec=Object.assign({},S.rec,{checkin:d.checkin||null,seat:d.seat||'',status:d.status,n:d.n,slotId:d.slotId,date:d.date,start:d.start,end:d.end});var y=window.scrollY;detailView();window.scrollTo(0,y)},function(){})}}
+    LIVE={u:C.res.doc(r.id).onSnapshot(function(sn){if(!q('dvm')){stopLive();return}if(!sn.exists||!S.rec||S.rec.id!==r.id)return;var d=sn.data();if(sig(d)===s0)return;S.rec=Object.assign({},S.rec,{checkin:d.checkin||null,seat:d.seat||'',status:d.status,n:d.n,slotId:d.slotId,date:d.date,start:d.start,end:d.end});var y=window.scrollY,newly=!r.checkin&&!!d.checkin;detailView();window.scrollTo(0,y);if(newly){buzz();var c=q('ckdone');if(c&&c.scrollIntoView)c.scrollIntoView({block:'center',behavior:'smooth'})}},function(){})}}
   q('bk').onclick=home;
   if(can)wireKeep(r);
   if(golfG)loadGuests();
